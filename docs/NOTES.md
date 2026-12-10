@@ -4,6 +4,37 @@ Origin: mpc-forums thread "Proof of Concept: Custom Standalone Plugins"
 (viewtopic.php?f=48&t=220981, Sep 2026). Verified on a Force (MPC OS, with MockbaMod) 2026-09-23; paths below are
 from the Force and may differ on MPC Live/One/X/Key (e.g. `Force Documents` vs `MPC Documents`).
 
+## 2026-12-10: the firmware never rescales a skin image, so a filmstrip entry's bounds must equal its frame (device, MPC One Gen2 3.10.1)
+- An `Image`/`Knob` entry is drawn at its frame's own pixel size. There is no scaling step, so the `bounds` in TUI.json
+  have to equal the frame exactly: for a vertical strip of N frames, that is the image's width by `height / N`.
+- This has been relied on across the ports here for a while and is enforced by each port's `skin-src/preview.py`
+  ("bounds WxH do not match the frame WxH - the firmware does not rescale"), but it was never written down. Doing so now
+  because it decides how source art is prepared: art at the wrong size is scaled **when the strip is generated**, never
+  at draw time. Corpseplicator's 65 px footswitch art is upscaled to 110 px by `make_skin.py` for that reason.
+- Verified in the sense that skins built to the rule render correctly on hardware (EPS16 Plus 1.5.0 and Corpseplicator
+  1.2.1, MPC One Gen2, MPC OS 3.10.1, 2026-12-09/10). What the firmware does when they *disagree* has not been tested
+  here, so treat the rule as a requirement rather than as a described failure mode.
+
+## 2026-12-10: flush every ringing DSP state - denormals cost far more than normal arithmetic on these ARM cores (offline)
+- Any state that decays towards zero and is never reset - delay-line taps, filter memories, reverb tanks, anything inside
+  a feedback loop - will reach denormal magnitudes and stay there while a plugin sits idle after a sound.
+- Measured while building Red Deth Reverb: a decay tail produced **4,403 denormal samples** in a single render before the
+  states were flushed, and **0** afterwards. The fix is a branch per state write, e.g.
+  `inline float undenorm(float x) { return (x > -1e-20f && x < 1e-20f) ? 0.0f : x; }`.
+- Offline measurement only; the CPU cost on the device was not benchmarked either side of the change. The reason to do it
+  anyway is that it is nearly free and the alternative is a plugin whose cost rises *after* the notes stop.
+
+## 2026-12-09: a per-CPU zip from tools/sdk_release.py is an installer package, not a drop-in folder (device, MPC One Gen2 3.10.1)
+- The zip's top level is `<Name>-<version>/`, holding `install.sh`, `uninstall.sh`, `INSTALL.md`, `SHA256SUMS`,
+  `plugin_list.awk` and a `portable/` directory. The folder the MPC actually reads - `<Manufacturer> - VST - <Name>/`,
+  with `plugin.json` at its root - is inside `portable/`.
+- A user copying the top-level folder into `VST2 Plugins` on 3.10.1 gets no plugin listed and no error: the folder has no
+  `plugin.json` at its root, so the scan finds nothing. Reported by the author of the Corpseplicator port, who had
+  installed the same build successfully from the Akai SDK zip minutes earlier and assumed the per-CPU build was broken.
+- Worth stating on release pages that carry both shapes. The SDK zip from `tools/package.py` unpacks straight to the
+  folder to copy and holds both architectures, so it is the better download for anyone installing by hand on 3.10.1;
+  the per-CPU zips are for `install.sh` and for installers such as the Plugin Manager.
+
 ## 2026-11-17: addins are not loaded on Hakai, whose launcher sets LD_PRELOAD itself (user report; fixed offline only)
 - First reported in jacob-sabella/mpc-addin-usb-audio#4 (2026-10, MPC One, HAKAI 3.9.1, then 3.10; device, by the reporter)
   and again in jacob-sabella/mpc-addin-remote#7 (HAKAI 3.10): the addin installs, `install.sh` warns that MPC came up

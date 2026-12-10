@@ -218,6 +218,17 @@ folder and a minimal `MPC.settings` (the installer's `MPC_INSTALL_TEST=1` mode),
 plugin-list entry and a second install that must not duplicate it: the last check before a zip is uploaded, no device
 needed (Git Bash on Windows, or any POSIX shell).
 
+## Which zip to point a hand-installer at (2026-12-09, device)
+
+A per-CPU zip from `tools/sdk_release.py` is an installer package: its top level holds `install.sh` and the manifest,
+and the folder the MPC reads sits one level down in `portable/`. Someone on MPC OS 3.10.1 who drags the top-level folder
+into `VST2 Plugins` gets no plugin and no error, because there is no `plugin.json` at that folder's root. This has caught
+a port author out already (docs/NOTES.md, 2026-12-09).
+
+On a release page that carries both shapes, say which is which. The Akai SDK zip from `tools/package.py` unpacks straight
+to the folder to copy and holds both architectures, so it is the better download for hand-installing on 3.10.1; the
+per-CPU zips are for `install.sh` and for installers such as the Plugin Manager.
+
 ## Renaming a plugin (2026-11-13)
 On MPC OS 3.10.1 a plugin's folder must be `<maker> - VST - <name>`, so a new name is a new folder. Release it with the reusable
 workflow's `retire` input (`'Maker - VST - Old Name'`, several separated by `|`, passed to `release.py --retire`): the zip's

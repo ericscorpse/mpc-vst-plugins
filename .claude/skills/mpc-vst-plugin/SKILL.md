@@ -49,6 +49,9 @@ Stop any separately attached audio engines first.
    VST3). docs/DESKTOP_VST3.md.
 
 ## Gotchas
+- Film strips are never rescaled by the firmware: an entry's `bounds` must equal its frame size exactly (image width by
+  `height / numFrames`). Size the art when you generate the strip, not in the layout - `make_skin.py` upscaling a 65 px
+  source to 110 px is the right place to do it. Each port's `preview.py` checks this; believe it (docs/NOTES.md, 2026-12-10).
 - Integer DSP params: set `"display": "int"`. The wrapper then rounds, and `settle()` moves an option list or a whole-number
   param one step per data wheel click or Q-Link event (else it sticks between two values), and a drag or sweep without flicker.
   MPC sends a wheel click and a Q-Link event alike (the read-back value plus 0.01 / 1/128 of the range: docs/NOTES.md "Stepping of
